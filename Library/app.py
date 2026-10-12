@@ -487,6 +487,11 @@ def borrow_book(id):
 
     except sqlite3.IntegrityError:
         conn.rollback()
+        conn.execute(
+            "UPDATE books SET amount = amount + 1 WHERE id = ?",
+            (id,)
+        )
+        conn.commit()
         conn.close()
         flash("You already borrowed this book.", "error")
         return redirect(url_for("book", id=id))

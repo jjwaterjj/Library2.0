@@ -83,11 +83,6 @@ def return_is_saved(user_id, book_id):
 
 
 def check_borrowing_count(book_id):
-    """
-    Check how many people currently have this book
-    and compare it with the total number of copies.
-    """
-
     conn = get_db()
 
     book = conn.execute(
@@ -101,8 +96,7 @@ def check_borrowing_count(book_id):
 
     borrowed_count = conn.execute(
         """
-        SELECT COUNT(*)
-        FROM borrowed_books
+        SELECT COUNT(*) FROM borrowed_books
         WHERE book_id = ?
         """,
         (book_id,)
@@ -110,8 +104,7 @@ def check_borrowing_count(book_id):
 
     conn.close()
 
-    # Available copies can never be negative.
-    return borrowed_count >= 0
+    return book["amount"] is not None and book["amount"] >= 0
 
 
 def check_database():

@@ -9,6 +9,8 @@ from authorization import (
 from werkzeug.utils import secure_filename
 import os
 import sqlite3
+import secrets
+import time
 from datetime import datetime, timedelta
 
 app = Flask(__name__)
@@ -380,6 +382,30 @@ def book(id):
         borrowed=borrowed
     )
 
+@app.route("/books")
+def get_books():
+    conn = get_db()
+
+    books = conn.execute(
+        "SELECT * FROM books"
+    ).fetchall()
+
+    conn.close()
+
+    return [dict(book) for book in books]
+
+@app.route("/booksname")
+def get_books_names():
+    conn = get_db()
+
+    books = conn.execute(
+        "SELECT title FROM books"
+    ).fetchall()
+
+    conn.close()
+
+    return [dict(book) for book in books]
+
 
 def has_overdue_book(user_id):
     """
@@ -747,6 +773,56 @@ def patch_books(id):
 @app.errorhandler(403)
 def forbidden(error):
     return "Access Denied: Admins Only", 403
+
+@app.route("/telegram-link", methods=["GET", "POST"])
+@login_required
+def telegram_link():
+    conn = get_db()
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS telegram_link_codes (
+            user_id INTEGER PRIMARY KEY,
+            code TEXT UNIQUE NOT NULL,
+            expires_at INTEGER NOT NULL
+        )
+    """)
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS telegram_links (
+            user_id INTEGER PRIMARY KEY,
+            chat_id INTEGER UNIQUE NOT NULL
+        )
+    """)
+
+    code = None
+
+    if request.method == "POST":
+        code = f"{secrets.randbelow(1000000):06d}"
+
+        conn.execute("""
+            INSERT OR REPLACE INTO telegram_link_codes
+            (user_id, code, expires_at)
+            VALUES (?, ?, ?)
+        """, (
+            session["user_id"],
+            code,
+            int(time.time())
+        ))
+
+        conn.commit()
+
+    linked = conn.execute("""
+        SELECT chat_id FROM telegram_links
+        WHERE user_id = ?
+    """, (session["user_id"],)).fetchone()
+
+    conn.close()
+
+    return render_template(
+        "telegram_link.html",
+        code=code,
+        linked=linked is not None
+    )
 
 
 if __name__ == "__main__":
